@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Unlock V2</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{
+  margin:0;
+  font-family:Arial, sans-serif;
+  background:#0e0e0e;
+  color:#fff;
+  text-align:center;
+}
+.screen{padding:25px}
+.hidden{display:none}
+
+input, textarea, select, button{
+  width:90%;
+  max-width:360px;
+  padding:12px;
+  margin:8px 0;
+  border-radius:10px;
+  border:none;
+  font-size:1rem;
+}
+
+button{
+  background:linear-gradient(135deg,#00f7ff,#4facfe);
+  font-weight:bold;
+  cursor:pointer;
+}
+
+.card{
+  background:#1b1b1b;
+  border-radius:16px;
+  padding:18px;
+  margin-top:20px;
+  box-shadow:0 0 15px rgba(0,247,255,.15);
+}
+
+#countdown{
+  font-size:1.5rem;
+  color:#00f7ff;
+  text-shadow:0 0 10px #00f7ff;
+}
+
+.messageBox{
+  background:#222;
+  padding:14px;
+  border-radius:12px;
+  margin-top:10px;
+}
+
+.small{
+  font-size:.85rem;
+  opacity:.8;
+  word-break:break-all;
+}
+</style>
+</head>
+
+<body>
+
+<!-- AUTH -->
+<div id="authScreen" class="screen">
+  <h1>Unlock</h1>
+  <input id="nameInput" placeholder="Your name">
+  <input id="pinInput" type="number" placeholder="4-digit PIN">
+  <button onclick="login()">Enter</button>
+</div>
+
+<!-- HOME -->
+<div id="homeScreen" class="screen hidden">
+  <h2 id="welcome"></h2>
+
+  <p>🎆 New Year Countdown</p>
+  <div id="countdown"></div>
+
+  <!-- CREATE -->
+  <div class="card">
+    <h3>Create Secret Message</h3>
+    <input id="toInput" placeholder="Receiver's name">
+    <textarea id="messageInput" placeholder="Write your message..."></textarea>
+    <select id="themeInput">
+      <option value="love">Love</option>
+      <option value="mum">Mum</option>
+      <option value="mentor">Mentor</option>
+      <option value="default">Default</option>
+    </select>
+
+    <button onclick="createMessage()">Generate Link</button>
+
+    <p id="generatedCode"></p>
+    <p class="small" id="generatedLink"></p>
+
+    <button onclick="shareLink()">📤 Share Link on WhatsApp</button>
+  </div>
+
+  <!-- UNLOCK -->
+  <div class="card">
+    <h3>Unlock Message</h3>
+    <input id="codeInput" placeholder="Enter code">
+    <button onclick="unlockMessage()">Unlock</button>
+    <div id="unlockedMessage" class="messageBox hidden"></div>
+  </div>
+</div>
+
+<script>
+let currentUser="";
+
+/* AUTH */
+function login(){
+  if(!nameInput.value || !pinInput.value) return;
+  currentUser=nameInput.value;
+  authScreen.classList.add("hidden");
+  homeScreen.classList.remove("hidden");
+  welcome.textContent="Welcome, "+currentUser;
+  startCountdown();
+  autoImportFromLink();
+}
+
+/* COUNTDOWN */
+function startCountdown(){
+  setInterval(()=>{
+    const now=new Date();
+    const ny=new Date(now.getFullYear()+1,0,1);
+    const diff=ny-now;
+    const d=Math.floor(diff/86400000);
+    const h=Math.floor(diff/3600000)%24;
+    const m=Math.floor(diff/60000)%60;
+    const s=Math.floor(diff/1000)%60;
+    countdown.textContent=`${d}d ${h}h ${m}m ${s}s`;
+  },1000);
+}
+
+/* MESSAGE CREATION */
+function genCode(){
+  return Math.random().toString(36).substring(2,7).toUpperCase();
+}
+
+function createMessage(){
+  if(!toInput.value || !messageInput.value) return;
+
+  const msg={
+    code:genCode(),
+    to:toInput.value,
+    from:currentUser,
+    message:messageInput.value,
+    theme:themeInput.value
+  };
+
+  const token=btoa(JSON.stringify(msg));
+  const link=location.origin + location.pathname + "#import=" + token;
+
+  generatedCode.textContent="Code: "+msg.code;
+  generatedLink.textContent=link;
+
+  const all=JSON.parse(localStorage.getItem("unlock_messages")||"{}");
+  all[msg.code]=msg;
+  localStorage.setItem("unlock_messages",JSON.stringify(all));
+}
+
+/* SHARE */
+function shareLink(){
+  if(!generatedLink.textContent) return;
+  const text=encodeURIComponent(
+    "Tap this link to receive my secret message:\n" +
+    generatedLink.textContent +
+    "\n\nThen enter the code shown."
+  );
+  window.open("https://wa.me/?text="+text,"_blank");
+}
+
+/* AUTO IMPORT FROM LINK */
+function autoImportFromLink(){
+  if(location.hash.startsWith("#import=")){
+    try{
+      const token=location.hash.replace("#import=","");
+      const msg=JSON.parse(atob(token));
+      const all=JSON.parse(localStorage.getItem("unlock_messages")||"{}");
+      all[msg.code]=msg;
+      localStorage.setItem("unlock_messages",JSON.stringify(all));
+      history.replaceState(null,"",location.pathname);
+      alert("Secret message received ✔️");
+    }catch{}
+  }
+}
+
+/* UNLOCK */
+function unlockMessage(){
+  const all=JSON.parse(localStorage.getItem("unlock_messages")||"{}");
+  const m=all[codeInput.value.trim()];
+  if(!m){
+    unlockedMessage.textContent="Invalid code";
+  }else{
+    unlockedMessage.innerHTML=
+      `<strong>To:</strong> ${m.to}<br><br>${m.message}<br><br>— ${m.from}`;
+  }
+  unlockedMessage.classList.remove("hidden");
+}
+</script>
+
+</body>
+</html>
